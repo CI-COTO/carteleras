@@ -747,3 +747,7 @@ th[aria-sort="ascending"] .th-flecha, th[aria-sort="descending"] .th-flecha { op
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* Versión de la página, abajo a la derecha */
+#app-version { position: fixed; right: 8px; bottom: 6px; z-index: 5; font: 600 10px/1.2 "Montserrat", system-ui, sans-serif; letter-spacing: .03em; color: #8a8494; opacity: .75; pointer-events: none; user-select: none; }
+@media print { #app-version { display: none; } }

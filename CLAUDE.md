@@ -10,6 +10,8 @@ Datos compartidos en Firebase (Firestore). Un recordatorio por Teams corre en Gi
 - No poner secretos en el repo. La URL del Workflow de Teams vive en el secret `TEAMS_WEBHOOK_URL` de GitHub.
 - El repo es público (Pages): todo lo que se suba es visible.
 
+- **Versión visible**: abajo a la derecha de la página (`#app-version`, al final de `index.html`). En cada cambio que se mergea, subir el número en 0.01 y poner la fecha (ej.: `v1.24 · 15/12/26`) y avisarle al usuario el número nuevo, así sabe si ya le llegó.
+
 ## Archivos
 - `index.html`, `styles.css`, `app.js`: la página (vistas Calendario, Activas y Registro, formulario, detalle con etapas).
 - `firestore.rules`: copia de las reglas de Firestore que están publicadas. Es la fuente de verdad: cualquier cambio de campos, etapas o rango de fechas en `app.js` se refleja acá, y después hay que pegarlas y **Publicar** a mano en Firebase → Firestore Database → Reglas (Claude no puede publicarlas). Al cambiar algo, avisar siempre al usuario que debe publicarlas.
