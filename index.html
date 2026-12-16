@@ -12,6 +12,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Oswald:wght@300;400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="/plataforma.css">
+  <style>
+    /* menú común de la plataforma (plataforma.js): las pestañas y los enlaces a las otras apps pasan al menú */
+    html.pf-on .view-switch, html.pf-on .top-actions .app-link { display: none; }
+  </style>
 </head>
 <body>
   <main class="app">
@@ -294,8 +299,18 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="/plataforma.js"></script>
+  <script>
+    /* menú común: Inicio, Carteleras (con Calendario, Activas y Registro debajo), Plantillas y Reuniones */
+    if (window.Plataforma) Plataforma.montar({ app: "car",
+      subs: { sel: ".view-switch .view-btn",
+        id: (b) => b.id,
+        label: (b) => b.textContent.replace(/\s*\(\d+\)\s*$/, "").trim(),
+        n: (b) => { const m = b.textContent.match(/\((\d+)\)\s*$/); return m ? m[1] : ""; },
+        activo: (b) => b.getAttribute("aria-current") === "true" } });
+  </script>
   <script type="module" src="app.js"></script>
   <!-- Versión de la página: se sube en cada cambio que se mergea (ver CLAUDE.md), así se sabe si ya llegó -->
-  <div id="app-version" aria-label="Versión de la página">v1.24 · 14/12/26</div>
+  <div id="app-version" aria-label="Versión de la página">v1.25</div>
 </body>
 </html>
