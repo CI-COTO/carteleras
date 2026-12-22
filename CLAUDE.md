@@ -22,6 +22,11 @@ Datos compartidos en Firebase (Firestore). Un recordatorio por Teams corre en Gi
 - `.github/workflows/recordatorios-teams.yml`: cron de lunes a viernes 7:10 (hora Argentina); el script decide si toca enviar.
 - `recordatorios/LEEME.md`: guía de configuración (Workflow de Teams, secrets y variables de GitHub, pruebas).
 
+## Conexión con la base (desde v1.26)
+- Primero se intenta la librería de Firebase (en vivo, desde www.gstatic.com). Si no carga o tarda más de 8 s (redes de oficina que bloquean ese sitio o la conexión permanente), `crearStoreRest` usa la **misma base** por REST: refresca cada 3 minutos, al volver a la pestaña y tras cada cambio propio; si falla, reintenta cada 15 s. No bajar mucho esos 3 minutos: cada lectura trae toda la colección y cuenta para el cupo gratis diario.
+- Con `firebaseConfig` real **nunca se guarda solo en la computadora** (hasta la v1.25 pasaba al fallar la conexión). Si quedaron comunicaciones así (ids `loc-` en `carteleras-calendario:v1`), aparece un aviso para subirlas.
+- "Sin conexión" se muestra solo si la base de verdad no responde: `navigator.onLine` a veces miente, por eso se comprueba (`revisarRed`).
+
 ## Modelo de datos (colección `comunicaciones`)
 `titulo`, `archivo` (nombre de archivo sin extensión, obligatorio en el formulario), `fecha` (AAAA-MM-DD, "Fecha de subida": fecha límite para SUBIRLA),
 `categoria` (coto, familia, argentinos, innovacion, mas, compromiso), `carteleras` (lista: central, sucursales, logisu; se muestra como "Campaña"),
