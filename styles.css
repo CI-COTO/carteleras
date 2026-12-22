@@ -751,3 +751,16 @@ th[aria-sort="ascending"] .th-flecha, th[aria-sort="descending"] .th-flecha { op
 /* Versión de la página, abajo a la derecha */
 #app-version { position: fixed; right: 8px; bottom: 6px; z-index: 5; font: 600 10px/1.2 "Montserrat", system-ui, sans-serif; letter-spacing: .03em; color: #8a8494; opacity: .75; pointer-events: none; user-select: none; }
 @media print { #app-version { display: none; } }
+
+/* Aviso: comunicaciones que quedaron guardadas solo en esta computadora */
+.rescate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--red);
+  background: #fff;
+}
+.rescate p { flex: 1 1 280px; margin: 0; font-size: 14px; }

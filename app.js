@@ -18,6 +18,7 @@ const firebaseConfig = {
 
 const FIREBASE_VERSION = "10.12.2";
 const COLLECTION = "comunicaciones";
+const REST_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
 const CHARTJS_URLS = [
   "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js",
   "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js",
@@ -161,12 +162,12 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
 }
 
-// El estado que informa la conexión con la base; si el navegador no tiene internet, manda "Sin conexión".
+// El estado que informa la conexión con la base; si de verdad no hay internet, manda "Sin conexión".
 let estadoBase = { mode: "", text: "" };
+let sinRed = false;
 
 function pintarEstado() {
   const s = $("#status");
-  const sinRed = !navigator.onLine;
   s.dataset.mode = sinRed ? "error" : estadoBase.mode;
   s.textContent = sinRed ? "Sin conexión" : estadoBase.text;
 }
@@ -176,8 +177,22 @@ function setStatus(mode, text) {
   pintarEstado();
 }
 
-window.addEventListener("online", pintarEstado);
-window.addEventListener("offline", pintarEstado);
+// En algunas computadoras (VPN, redes de oficina) el navegador dice que no hay internet y sí hay:
+// antes de mostrar "Sin conexión" se comprueba contra la base, y se vuelve a probar cada 30 segundos.
+let revisarRedTimer;
+async function revisarRed() {
+  clearTimeout(revisarRedTimer);
+  let falla = !navigator.onLine;
+  if (falla) {
+    try { falla = !(await fetch(`${REST_BASE}/meta/init?key=${firebaseConfig.apiKey}`, { cache: "no-store" })).ok; } catch (_) { /* no hay red */ }
+  }
+  sinRed = falla;
+  pintarEstado();
+  if (falla) revisarRedTimer = setTimeout(revisarRed, 30 * 1000);
+}
+window.addEventListener("online", revisarRed);
+window.addEventListener("offline", revisarRed);
+if (!navigator.onLine) revisarRed();
 
 /* ---------- Almacenamiento: Firebase o modo local ---------- */
 
@@ -217,8 +232,143 @@ async function crearStoreFirebase() {
   };
 }
 
+// Plan B: los mismos datos compartidos, pedidos directo a Firestore (REST), sin la librería de Firebase.
+// Sirve cuando la red de la computadora bloquea www.gstatic.com o la conexión permanente de la librería.
+// No es en vivo: refresca cada 3 minutos, al volver a la pestaña y después de cada cambio propio.
+// (Cada lectura cuenta contra el cupo gratuito diario de Firestore: no bajar mucho ese tiempo.)
+const REST_CADA = 3 * 60 * 1000;
+const REST_REINTENTO = 15 * 1000;
+
+const aFirestore = (v) =>
+  v === null || v === undefined ? { nullValue: null }
+  : typeof v === "boolean" ? { booleanValue: v }
+  : Array.isArray(v) ? { arrayValue: { values: v.map(aFirestore) } }
+  : { stringValue: String(v) };
+
+const deFirestore = (v) =>
+  "arrayValue" in v ? (v.arrayValue.values || []).map(deFirestore)
+  : "nullValue" in v ? null
+  : Object.values(v)[0];
+
+async function pedirRest(ruta, params = [], opciones = {}) {
+  const q = new URLSearchParams([...params, ["key", firebaseConfig.apiKey]]);
+  const res = await fetch(`${REST_BASE}/${ruta}?${q}`, { cache: "no-store", ...opciones });
+  if (!res.ok) {
+    const err = new Error(`Firestore respondió ${res.status}`);
+    if (res.status === 403) err.code = "permission-denied";
+    throw err;
+  }
+  return res.json();
+}
+
+function crearStoreRest() {
+  const cuerpo = (data) =>
+    JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, aFirestore(v)])) });
+  let avisar = () => {};
+  let timer;
+  let ultima = 0;
+  let vuelta = 0;
+
+  async function traer() {
+    const lista = [];
+    let pagina = "";
+    do {
+      const r = await pedirRest(COLLECTION, [["pageSize", "300"], ...(pagina ? [["pageToken", pagina]] : [])]);
+      for (const d of r.documents || []) {
+        lista.push({
+          id: d.name.split("/").pop(),
+          ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, deFirestore(v)])),
+        });
+      }
+      pagina = r.nextPageToken;
+    } while (pagina);
+    return lista;
+  }
+
+  async function refrescar() {
+    clearTimeout(timer);
+    const mia = ++vuelta; // si hay dos pedidos a la vez, vale solo el último
+    let bien = false;
+    try {
+      const lista = await traer();
+      bien = true;
+      if (mia !== vuelta) return;
+      ultima = Date.now();
+      setStatus("firebase", "En línea");
+      avisar(lista);
+    } catch (err) {
+      console.error("No se pudo leer Firestore:", err);
+      if (mia === vuelta) setStatus("error", "Sin conexión");
+    }
+    if (mia === vuelta) timer = setTimeout(tic, bien ? REST_CADA : REST_REINTENTO);
+  }
+  // con la pestaña escondida no se pide nada; al volver se actualiza
+  const tic = () => { if (!document.hidden) refrescar(); };
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && Date.now() - ultima > 30 * 1000) refrescar();
+  });
+
+  return {
+    modo: "rest",
+    subscribe(cb) { avisar = cb; refrescar(); },
+    async add(data) {
+      await pedirRest(COLLECTION, [], { method: "POST", body: cuerpo(data) });
+      await refrescar();
+    },
+    async update(id, data) {
+      const mascara = Object.keys(data).map((k) => ["updateMask.fieldPaths", k]);
+      await pedirRest(`${COLLECTION}/${id}`, [...mascara, ["currentDocument.exists", "true"]], { method: "PATCH", body: cuerpo(data) });
+      await refrescar();
+    },
+    async remove(id) {
+      await pedirRest(`${COLLECTION}/${id}`, [], { method: "DELETE" });
+      await refrescar();
+    },
+  };
+}
+
+// Hasta la v1.25, si fallaba la conexión al abrir, lo que se cargaba quedaba guardado solo en esa computadora.
+// Si quedó algo así, se ofrece subirlo al calendario compartido.
+const LOCAL_KEY = "carteleras-calendario:v1";
+let rescateHecho = false;
+
+function ofrecerRescate() {
+  if (rescateHecho) return;
+  rescateHecho = true;
+  let guardadas = [];
+  try { guardadas = JSON.parse(localStorage.getItem(LOCAL_KEY)) || []; } catch (_) { /* nada guardado */ }
+  const yaEsta = (x) => items.some((i) => i.fecha === x.fecha && i.titulo === x.titulo && (i.archivo || "") === (x.archivo || ""));
+  const sueltas = guardadas.filter((x) => String(x.id).startsWith("loc-") && !yaEsta(x));
+  if (!sueltas.length) return;
+
+  const una = sueltas.length === 1;
+  const barra = h("div", { class: "rescate", role: "status" },
+    h("p", {},
+      h("strong", {}, una ? "Hay 1 comunicación guardada solo en esta computadora: " : `Hay ${sueltas.length} comunicaciones guardadas solo en esta computadora: `),
+      sueltas.map((x) => `«${x.titulo}»`).join(", ") + "."));
+  const subir = h("button", { type: "button", class: "btn primary" }, una ? "Subirla al calendario" : "Subirlas al calendario");
+  const despues = h("button", { type: "button", class: "btn ghost" }, "Ahora no");
+  despues.addEventListener("click", () => barra.remove());
+  subir.addEventListener("click", async () => {
+    subir.disabled = true;
+    try {
+      for (const x of sueltas) if (!yaEsta(x)) await store.add(quitarId(x));
+      const ids = new Set(sueltas.map((x) => x.id));
+      try { localStorage.setItem(LOCAL_KEY, JSON.stringify(guardadas.filter((x) => !ids.has(x.id)))); } catch (_) { /* ignorar */ }
+      barra.remove();
+      toast(una ? "Comunicación subida al calendario" : "Comunicaciones subidas al calendario");
+    } catch (err) {
+      console.error(err);
+      subir.disabled = false;
+      toast("No se pudieron subir todas. Probá de nuevo.");
+    }
+  });
+  barra.append(subir, despues);
+  $("main").prepend(barra);
+}
+
 function crearStoreLocal() {
-  const KEY = "carteleras-calendario:v1";
+  const KEY = LOCAL_KEY;
   const oyentes = new Set();
   let items;
 
@@ -265,13 +415,16 @@ async function crearStore() {
     return crearStoreLocal();
   }
   try {
-    const store = await crearStoreFirebase();
+    const store = await Promise.race([
+      crearStoreFirebase(),
+      new Promise((_, no) => setTimeout(() => no(new Error("La librería de Firebase tardó demasiado")), 8000)),
+    ]);
     setStatus("firebase", "En línea");
     return store;
   } catch (err) {
-    console.error("No se pudo conectar con Firebase:", err);
-    setStatus("error", "Sin conexión");
-    return crearStoreLocal();
+    // Nunca guardar solo en esta computadora: se usa la misma base por el otro camino.
+    console.warn("No se pudo usar la librería de Firebase; sigo directo contra Firestore:", err);
+    return crearStoreRest();
   }
 }
 
@@ -1499,7 +1652,7 @@ async function iniciar() {
 
   store = await crearStore();
   store.subscribe(
-    (lista) => { items = lista; render(); },
+    (lista) => { items = lista; render(); if (store.modo !== "local") ofrecerRescate(); },
     (err) => {
       console.error(err);
       setStatus("error", "Sin conexión");
