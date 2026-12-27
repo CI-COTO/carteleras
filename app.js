@@ -45,8 +45,13 @@ const CATEGORIAS = {
 const CARTELERAS = {
   central:    "Central",
   sucursales: "Sucursales",
-  logisu:     "Logisu (CD)",
 };
+/* v2.0: Logisu deja de ser una campaña para elegir: ellos tienen su propio equipo que sube y baja sus carteleras.
+   Las comunicaciones viejas que la tienen la conservan (se muestra en el detalle y el registro), y las que son
+   solo de Logisu no cuentan como pendientes, para dar de baja ni activas. */
+const CARTELERAS_VIEJAS = { logisu: "Logisu (CD)" };
+const NOMBRE_CARTELERA = { ...CARTELERAS, ...CARTELERAS_VIEJAS };
+const soloDeOtroEquipo = (i) => Array.isArray(i.carteleras) && i.carteleras.length > 0 && !i.carteleras.some((k) => k in CARTELERAS);
 
 // Etapas de una cartelera, en orden obligatorio.
 // `completa` / `completadaEl` es la etapa "Subida" (así se llamaba antes el tilde único).
@@ -453,17 +458,17 @@ const itemValido = (i) =>
 const catDe = (i) => CATEGORIAS[i.categoria] ?? { label: "Sin categoría", bg: "#9aa0a6", fg: "#ffffff" };
 const cartelerasDe = (i) =>
   Object.keys(CARTELERAS).filter((k) => Array.isArray(i.carteleras) && i.carteleras.includes(k));
-const textoCarteleras = (i) => cartelerasDe(i).map((k) => CARTELERAS[k]).join(" / ");
+const textoCarteleras = (i) => Object.keys(NOMBRE_CARTELERA).filter((k) => Array.isArray(i.carteleras) && i.carteleras.includes(k)).map((k) => NOMBRE_CARTELERA[k]).join(" / ");
 
 // Estado actual = la etapa más avanzada que está tildada.
 const estadoDe = (i) => (i.bajada ? "Bajada" : i.publicada ? "Publicada" : i.completa ? "Subida" : "Pendiente");
 // Solo "Subida" cuenta para el cartel de atrasada (la fecha del calendario es el límite para subirla).
-const estaAtrasada = (i) => !i.completa && i.fecha < hoy;
+const estaAtrasada = (i) => !i.completa && i.fecha < hoy && !soloDeOtroEquipo(i);
 const fechaHastaDe = (i) => (typeof i.fechaHasta === "string" && ISO_RE.test(i.fechaHasta) ? i.fechaHasta : "");
 // Publicada, pasó la fecha hasta y todavía no se bajó
-const hayQueBajar = (i) => i.publicada && !i.bajada && !!fechaHastaDe(i) && fechaHastaDe(i) < hoy;
+const hayQueBajar = (i) => i.publicada && !i.bajada && !!fechaHastaDe(i) && fechaHastaDe(i) < hoy && !soloDeOtroEquipo(i);
 // Activa = publicada, sin bajar y dentro de su fecha hasta (o sin fecha límite)
-const esActiva = (i) => i.publicada && !i.bajada && !hayQueBajar(i);
+const esActiva = (i) => i.publicada && !i.bajada && !hayQueBajar(i) && !soloDeOtroEquipo(i);
 const textoHasta = (i) => fmtOpc(fechaHastaDe(i)) || "-";
 const nombreArchivo = (i) => (typeof i.archivo === "string" ? i.archivo.trim() : "");
 
@@ -497,7 +502,7 @@ function actualizarVista() {
   /* v2.0: miga arriba y el título grande es el mes (calendario) o la sección */
   if ($("#v2Miga")) {
     $("#v2Miga").textContent = MIGAS_VISTA[vista];
-    $("#subtitle").textContent = vista === "calendario" ? `${MESES[mesIdx].name} ${MESES[mesIdx].year}` : vista === "activas" ? "Activas" : "Registro";
+    $("#subtitle").textContent = vista === "calendario" ? `${MESES[mesIdx].name} ${MESES[mesIdx].year}` : vista === "activas" ? "Activas" : subHist === "grafico" ? "Resumen de carteleras" : "Registro";
   }
   $("#btnVistaCal").setAttribute("aria-current", String(vista === "calendario"));
   $("#btnVistaAct").setAttribute("aria-current", String(vista === "activas"));
@@ -507,6 +512,7 @@ function actualizarVista() {
 function render() {
   hoy = hoyISO();
   actualizarVista();
+  document.body.dataset.vista = vista;
   // El contador de la pestaña se actualiza en cualquier vista
   $("#btnVistaAct").textContent = `Activas (${items.filter(itemValido).filter(esActiva).length})`;
   if (vista === "calendario") renderCalendario();
@@ -653,6 +659,47 @@ function renderCalendario() {
   }
   $("#grid").replaceChildren(...celdas);
   renderResumenV2();
+  renderCalMovil(porFecha, year, month);
+}
+
+/* ---------- v2.0: calendario del celular como el boceto (mes chico con puntos y, debajo, lo del día elegido) ---------- */
+let diaSelM = null;
+function renderCalMovil(porFecha, year, month) {
+  const cont = $("#v2CalM"); if (!cont) return;
+  const MES = (MESES[mesIdx].name || "");
+  const pad = (n) => String(n).padStart(2, "0");
+  const enMes = (iso) => iso && iso.slice(0, 7) === `${year}-${pad(month + 1)}`;
+  if (!enMes(diaSelM)) diaSelM = enMes(hoy) ? hoy : `${year}-${pad(month + 1)}-01`;
+  const primerDia = new Date(year, month, 1).getDay(), total = new Date(year, month + 1, 0).getDate();
+  const previo = new Date(year, month, 0).getDate();
+  const filas = Math.ceil((primerDia + total) / 7), celdas = [];
+  for (let c = 0; c < filas * 7; c++) {
+    const dia = c - primerDia + 1;
+    if (dia < 1 || dia > total) { celdas.push(h("span", { class: "cm-d fuera", "aria-hidden": "true", text: dia < 1 ? previo + dia : dia - total })); continue; }
+    const iso = toISO(year, month, dia), lista = porFecha.get(iso) ?? [];
+    const cls = "cm-d" + (iso === hoy ? " hoy" : "") + (iso === diaSelM ? " sel" : "") + (FERIADOS[iso] ? " fer" : "");
+    celdas.push(h("button", { type: "button", class: cls, "aria-pressed": String(iso === diaSelM), "aria-label": `${dia}${lista.length ? ", " + lista.length + (lista.length === 1 ? " comunicación" : " comunicaciones") : ""}`, onclick: () => { diaSelM = iso; renderCalMovil(porFecha, year, month); } },
+      h("b", { text: dia }), h("span", { class: "cm-p" }, lista.slice(0, 3).map((it) => h("i", { style: `background:${catDe(it).bg}` })))));
+  }
+  const lista = porFecha.get(diaSelM) ?? [];
+  const f = new Date(diaSelM + "T12:00:00");
+  const DIAS_L = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+  const tarjeta = (it) => {
+    const cat = catDe(it), nom = nombreArchivo(it), est = estaAtrasada(it) ? "Pendiente" : estadoDe(it);
+    return h("article", { class: "cm-t", style: `--c:${cat.bg}`, tabindex: "0", onclick: (e) => { if (!e.target.closest(".cm-cp")) abrirDetalle(it.id); }, onkeydown: (e) => { if (e.key === "Enter") abrirDetalle(it.id); } },
+      h("div", { class: "cm-t1" }, h("b", { text: it.titulo }), h("span", { class: "cm-e " + slugEstado(est) + (estaAtrasada(it) ? " late" : ""), text: est })),
+      h("p", { text: [cat.label, textoCarteleras(it)].filter(Boolean).join(" · ") }),
+      nom ? h("div", { class: "cm-f" }, h("code", { text: nom }), h("button", { type: "button", class: "cm-cp", "aria-label": "Copiar el nombre de archivo", onclick: () => copiarTexto(nom, null) }, icoV2("copiar"))) : null,
+      fechaHastaDe(it) ? h("small", { text: "Hasta el " + fmtCorta(fechaHastaDe(it)).slice(0, 5) }) : h("small", { text: "Sin fecha límite" }));
+  };
+  cont.replaceChildren(
+    h("div", { class: "cm-cab" }, h("h2", { text: `${MES} ${year}` }),
+      h("span", { class: "cm-nav" },
+        h("button", { type: "button", "aria-label": "Mes anterior", onclick: () => $("#prevMonth").click(), text: "‹" }),
+        h("button", { type: "button", "aria-label": "Mes siguiente", onclick: () => $("#nextMonth").click(), text: "›" }))),
+    h("div", { class: "cm-cal" }, h("div", { class: "cm-sem", "aria-hidden": "true" }, ["D", "L", "M", "M", "J", "V", "S"].map((d) => h("span", { text: d }))), h("div", { class: "cm-g" }, celdas)),
+    h("div", { class: "cm-dia" }, h("h3", { text: `${DIAS_L[f.getDay()]} ${f.getDate()}` }), h("span", { text: lista.length ? (lista.length === 1 ? "1 comunicación" : lista.length + " comunicaciones") : (FERIADOS[diaSelM] ? "Feriado" : "Nada para subir") })),
+    h("div", { class: "cm-l" }, lista.map(tarjeta)));
 }
 
 /* ---------- v2.0: los tres números de la semana y «Próximas subidas» (solo leen los datos) ---------- */
@@ -672,7 +719,7 @@ function renderResumenV2() {
   if (!kp || !lista) return;
   const validos = items.filter(itemValido);
   const lim = (() => { const d = new Date(utc(hoy)); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); })();
-  const semana = validos.filter((i) => !i.completa && i.fecha >= hoy && i.fecha <= lim);
+  const semana = validos.filter((i) => !i.completa && i.fecha >= hoy && i.fecha <= lim && !soloDeOtroEquipo(i));
   const atrasadas = validos.filter(estaAtrasada);
   const bajar = validos.filter(hayQueBajar);
   const kpi = (n, txt, ico, cls) => h("div", { class: "v2-kpi" + (cls ? " " + cls : "") }, h("span", { class: "v2-kpi-i" }, icoV2(ico)), h("b", { text: n }), h("span", { text: txt }));
@@ -1472,42 +1519,34 @@ function renderDetalle(it) {
     h("button", { type: "button", class: "btn primary", onclick: () => $("#detailDialog").close(), text: "Cerrar" })
   );
 
+  // v2.0: como el boceto (franja del color de la categoría, datos en columnas y seguimiento en pasos)
+  const DIAS_L = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+  const corta = (f) => { const d = new Date(f + "T12:00:00"); return isNaN(d) ? "-" : `${DIAS_L[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`; };
+  const est = estadoDe(it);
+  const camp = (it.carteleras || []).map((k) => NOMBRE_CARTELERA[k] || k);
+  $("#detailSheet").style.setProperty("--d-cat", cat.bg);
   $("#detailSheet").replaceChildren(
-    h("span", { class: "d-cat", style: `background:${cat.bg};color:${cat.fg}`, text: cat.label }),
+    h("button", { type: "button", class: "v2d-x", "aria-label": "Cerrar", onclick: () => $("#detailDialog").close(), text: "×" }),
+    h("div", { class: "v2d-pills" },
+      h("span", { class: "v2d-pill", style: `--c:${cat.bg}` }, h("i"), cat.label),
+      h("span", { class: "v2d-pill v2d-est " + slugEstado(est) }, est)),
     h("h3", { class: "d-title", id: "detailTitle", text: it.titulo }),
-    h("p", { class: "d-date", text: `Fecha de subida: ${fmtLarga(it.fecha)}` }),
-    h("div", { class: "d-row" },
+    h("div", { class: "v2d-f" },
       h("b", { text: "Nombre de archivo" }),
       nombre
-        ? h("div", { class: "d-file" },
-            h("code", { text: nombre }),
-            h("button", {
-              type: "button",
-              class: "btn ghost copy-btn",
-              onclick: (ev) => copiarTexto(nombre, ev.currentTarget),
-              text: "Copiar",
-            }))
-        : h("span", { class: "d-empty", text: "Sin nombre de archivo (tocá Editar para cargarlo)" })
-    ),
-    h("div", { class: "d-row" },
-      h("b", { text: "Campaña" }),
-      meta || h("span", { class: "d-empty", text: "Sin campaña asignada" })
-    ),
-    h("div", { class: "d-row" },
-      h("b", { text: "Fecha hasta" }),
-      fechaHastaDe(it)
-        ? fmtLarga(fechaHastaDe(it))
-        : h("span", { class: "d-empty", text: "-" })
-    ),
-    h("div", { class: "d-row" },
+        ? h("div", { class: "v2d-file" }, h("code", { text: nombre }),
+            h("button", { type: "button", class: "v2d-copy", "aria-label": "Copiar el nombre de archivo", title: "Copiar", onclick: (ev) => copiarTexto(nombre, null) }, h("i", { "aria-hidden": "true" })))
+        : h("span", { class: "d-empty", text: "Sin nombre de archivo (tocá Editar para cargarlo)" })),
+    h("div", { class: "v2d-tres" },
+      h("div", { class: "v2d-f" }, h("b", { text: "Fecha de subida" }), h("span", { text: corta(it.fecha) })),
+      h("div", { class: "v2d-f" }, h("b", { text: "Fecha hasta" }), h("span", { text: fechaHastaDe(it) ? corta(fechaHastaDe(it)) : "Sin fecha" })),
+      h("div", { class: "v2d-f" }, h("b", { text: "Campaña" }), camp.length ? h("span", { class: "v2d-camps" }, camp.map((c) => h("span", { text: c }))) : h("span", { class: "d-empty", text: "Sin campaña" }))),
+    h("div", { class: "v2d-f" },
       h("b", { text: "Descripción" }),
-      it.descripcion
-        ? h("div", { class: "d-desc", text: it.descripcion })
-        : h("span", { class: "d-empty", text: "Sin descripción" })
-    ),
+      h("div", { class: "v2d-desc" + (it.descripcion ? "" : " d-empty"), text: it.descripcion || "Sin descripción" })),
     h("div", { class: "stages" },
-      h("b", { class: "stages-title", text: "Seguimiento" }),
-      ETAPAS.map((_, idx) => crearEtapa(it, idx))
+      h("b", { class: "stages-title" }, "Seguimiento", h("small", { text: "Tildá las etapas en orden" })),
+      h("div", { class: "v2d-pasos" }, ETAPAS.map((_, idx) => crearEtapa(it, idx)))
     ),
     accionesNormales
   );
@@ -1640,7 +1679,10 @@ async function guardarForm(ev) {
   const descripcion = $("#fDescripcion").value.trim();
   const fechaHasta = $("#fSinHasta").checked ? null : $("#fHasta").value || null;
   const categoria = $("#fCategoria").value;
-  const carteleras = [...document.querySelectorAll('input[name="cartelera"]:checked')].map((c) => c.value);
+  const elegidas = [...document.querySelectorAll('input[name="cartelera"]:checked')].map((c) => c.value);
+  // al editar, Logisu (que ya no se ofrece) se conserva tal como estaba
+  const previas = formModo === "editar" ? (items.find((x) => x.id === formId)?.carteleras || []) : [];
+  const carteleras = [...elegidas, ...previas.filter((k) => k in CARTELERAS_VIEJAS && !elegidas.includes(k))];
 
   if (!titulo) return mostrarError("Escribí un título para la comunicación.");
   if (!archivo) return mostrarError("Escribí el nombre de archivo (sin extensión).");
@@ -1650,6 +1692,7 @@ async function guardarForm(ev) {
   if (fechaHasta && fechaHasta < fecha) return mostrarError("La fecha hasta no puede ser anterior a la fecha de subida.");
   if (!categoria) return mostrarError("Elegí una categoría.");
   if (!carteleras.length) return mostrarError("Tildá al menos una campaña.");
+  if (!elegidas.length && formModo !== "editar") return mostrarError("Tildá al menos una campaña.");
 
   const btn = $("#formSave");
   btn.disabled = true;
@@ -1717,6 +1760,7 @@ async function iniciar() {
   $("#btnVistaAct").addEventListener("click", () => cambiarVista("activas"));
   $("#btnVistaHist").addEventListener("click", () => cambiarVista("historial"));
   $("#btnNueva")?.addEventListener("click", () => abrirForm("nuevo", { fecha: hoyISO() }));
+  $("#v2Fab")?.addEventListener("click", () => abrirForm("nuevo", { fecha: vista === "calendario" && diaSelM ? diaSelM : hoyISO() }));
   $("#v2VerAct")?.addEventListener("click", () => cambiarVista("activas"));
   $("#commForm").addEventListener("submit", guardarForm);
   $("#formCancel").addEventListener("click", () => $("#formDialog").close());
