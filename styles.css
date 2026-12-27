@@ -973,3 +973,15 @@ html.pf-on .estado { border-radius: 999px; padding: 3px 10px; font-size: 12px; f
 /* v2.0: las palabras de las barras no se cortan al medio (solo se separa con guion si una sola no entra) */
 .bar-title { overflow-wrap: break-word; word-break: normal; hyphens: auto; -webkit-hyphens: auto; }
 @media (max-width: 1180px) { html.pf-on .month-nav, html.pf-on .v2-campana { flex-wrap: wrap; } html.pf-on .v2-acc { margin-left: 0; } }
+
+/* v2.0: con títulos largos («Continuidad», «Navideñas») la columna de 7 días quedaba muy angosta al lado de
+   «Próximas subidas» y las palabras se partían. Hasta 1600 px la columna pasa abajo del calendario, en tarjetas,
+   y el calendario usa todo el ancho; las barras ganan unos píxeles de texto. */
+.bar { padding-left: 18px; }
+.bar::before { left: 7px; width: 7px; height: 7px; }
+@media (max-width: 1600px) {
+  .v2-cuerpo { grid-template-columns: 1fr; }
+  .v2-prox { position: static; }
+  #v2Prox { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .v2-ver { align-self: flex-start; }
+}
