@@ -974,14 +974,21 @@ html.pf-on .estado { border-radius: 999px; padding: 3px 10px; font-size: 12px; f
 .bar-title { overflow-wrap: break-word; word-break: normal; hyphens: auto; -webkit-hyphens: auto; }
 @media (max-width: 1180px) { html.pf-on .month-nav, html.pf-on .v2-campana { flex-wrap: wrap; } html.pf-on .v2-acc { margin-left: 0; } }
 
-/* v2.0: con títulos largos («Continuidad», «Navideñas») la columna de 7 días quedaba muy angosta al lado de
-   «Próximas subidas» y las palabras se partían. Hasta 1600 px la columna pasa abajo del calendario, en tarjetas,
-   y el calendario usa todo el ancho; las barras ganan unos píxeles de texto. */
-.bar { padding-left: 18px; }
-.bar::before { left: 7px; width: 7px; height: 7px; }
-@media (max-width: 1600px) {
+/* v2.0: palabras enteras en las barras del calendario sin sacar «Próximas subidas» del costado.
+   Medido con Montserrat 600 a 11,5 px: «Continuidad» ocupa 74 px, «Navideñas» 62 y «Cartelera» 54.
+   Columna de 240 px, menos relleno en el panel, las celdas y la barra, y el punto de color más chico:
+   a 1440 px quedan 89 px de texto por barra y a 1366, 79. Por debajo de 1340 px ya no entra
+   «Continuidad», y ahí la columna pasa abajo del calendario, en tarjetas. */
+.v2-cuerpo { grid-template-columns: minmax(0, 1fr) 240px; }
+.v2-cal { padding: 14px 12px 12px; }
+.v2-cal .day { padding: 8px 4px; }
+.bar { padding: 5px 6px 5px 14px; }
+.bar::before { left: 5px; top: 10px; width: 6px; height: 6px; }
+.v2-prox { padding: 20px 14px 16px; }
+@media (max-width: 1340px) {
   .v2-cuerpo { grid-template-columns: 1fr; }
   .v2-prox { position: static; }
-  #v2Prox { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  #v2Prox { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
   .v2-ver { align-self: flex-start; }
 }
+@media (max-width: 820px) { .bar { padding: 3px 4px 3px 12px; } .bar::before { left: 4px; top: 7px; width: 5px; height: 5px; } .v2-cal .day { padding: 4px 2px; } .v2-cal { padding: 8px; } }
