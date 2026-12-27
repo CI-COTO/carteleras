@@ -778,7 +778,12 @@ function crearFilaActiva(i) {
     avance = Math.min(100, Math.max(4, Math.round((1 - quedan / total) * 100)));
   }
 
-  return h("article", { class: "act-card" + (vencida ? " is-vencida" : "") + (hasta ? "" : " sin-limite"), style: `--bg:${cat.bg}` },
+  const camp = cartelerasDe(i).map((k) => CARTELERAS[k].replace(" (CD)", "")).join(" / ");
+  // v2.0: en el celular la tarjeta es como el boceto (título, valor y campaña, fechas y barra); tocarla abre el detalle
+  return h("article", { class: "act-card" + (vencida ? " is-vencida" : "") + (hasta ? "" : " sin-limite"), style: `--bg:${cat.bg}`,
+      onclick: (e) => { if (window.matchMedia("(max-width: 820px)").matches && !e.target.closest("button")) abrirDetalle(i.id); } },
+    h("p", { class: "act-m-sub", text: [cat.label, camp].filter(Boolean).join(" · ") }),
+    nombre ? h("button", { type: "button", class: "act-m-cop", "aria-label": "Copiar el nombre de archivo", title: "Copiar el nombre de archivo", onclick: frenar(() => copiarTexto(nombre, null)) }, icoV2("copiar")) : null,
     h("div", { class: "act-info" },
       h("div", { class: "act-pills" },
         h("span", { class: "cat-pill" }, h("i", { style: `background:${cat.bg}` }), cat.label),
