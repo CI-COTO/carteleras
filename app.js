@@ -480,16 +480,25 @@ const TITULOS_VISTA = {
   historial: "REGISTRO DE CARTELERAS",
 };
 
+const MIGAS_VISTA = { calendario: "Carteleras · Calendario", activas: "Carteleras · Activas", historial: "Carteleras · Registro" };
+
 function actualizarVista() {
   $("#viewCalendario").hidden = vista !== "calendario";
   $("#viewActivas").hidden = vista !== "activas";
   $("#viewHistorial").hidden = vista !== "historial";
+  if ($("#v2Campana")) $("#v2Campana").hidden = vista !== "activas";
+  $("#subSwitch").hidden = vista !== "historial";
   $("#histTabla").hidden = subHist !== "tabla";
   $("#histGrafico").hidden = subHist !== "grafico";
   $("#btnSubTabla").setAttribute("aria-current", String(subHist === "tabla"));
   $("#btnSubGrafico").setAttribute("aria-current", String(subHist === "grafico"));
   $("#monthNav").hidden = vista !== "calendario";
   $("#subtitle").textContent = TITULOS_VISTA[vista];
+  /* v2.0: miga arriba y el título grande es el mes (calendario) o la sección */
+  if ($("#v2Miga")) {
+    $("#v2Miga").textContent = MIGAS_VISTA[vista];
+    $("#subtitle").textContent = vista === "calendario" ? `${MESES[mesIdx].name} ${MESES[mesIdx].year}` : vista === "activas" ? "Activas" : "Registro";
+  }
   $("#btnVistaCal").setAttribute("aria-current", String(vista === "calendario"));
   $("#btnVistaAct").setAttribute("aria-current", String(vista === "activas"));
   $("#btnVistaHist").setAttribute("aria-current", String(vista === "historial"));
@@ -643,6 +652,47 @@ function renderCalendario() {
     );
   }
   $("#grid").replaceChildren(...celdas);
+  renderResumenV2();
+}
+
+/* ---------- v2.0: los tres números de la semana y «Próximas subidas» (solo leen los datos) ---------- */
+const ICO_V2 = {
+  subir: '<path d="M12 16V4M6 10l6-6 6 6M4 20h16"/>',
+  atr: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+  baja: '<path d="M12 4v15M6 13l6 6 6-6"/>',
+  copiar: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
+};
+function icoV2(n) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "v2-ico"); s.innerHTML = ICO_V2[n];
+  return s;
+}
+function renderResumenV2() {
+  const kp = $("#v2Kpis"), lista = $("#v2Prox");
+  if (!kp || !lista) return;
+  const validos = items.filter(itemValido);
+  const lim = (() => { const d = new Date(utc(hoy)); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); })();
+  const semana = validos.filter((i) => !i.completa && i.fecha >= hoy && i.fecha <= lim);
+  const atrasadas = validos.filter(estaAtrasada);
+  const bajar = validos.filter(hayQueBajar);
+  const kpi = (n, txt, ico, cls) => h("div", { class: "v2-kpi" + (cls ? " " + cls : "") }, h("span", { class: "v2-kpi-i" }, icoV2(ico)), h("b", { text: n }), h("span", { text: txt }));
+  kp.replaceChildren(
+    kpi(semana.length, "Para subir esta semana", "subir", ""),
+    kpi(atrasadas.length, atrasadas.length === 1 ? "Pendiente" : "Pendientes", "atr", "rojo"),
+    kpi(bajar.length, "Para dar de baja", "baja", "nar")
+  );
+  const prox = atrasadas.concat(semana).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.titulo.localeCompare(b.titulo, "es"));
+  if (!prox.length) { lista.replaceChildren(h("p", { class: "v2-vacio", text: "Nada para subir en los próximos 7 días." })); return; }
+  lista.replaceChildren(...prox.slice(0, 6).map((i) => {
+    const arch = nombreArchivo(i), cat = catDe(i), atr = estaAtrasada(i);
+    const dia = cap(new Date(utc(i.fecha)).toLocaleDateString("es-AR", { weekday: "long", timeZone: "UTC" })) + " " + rsFd(i.fecha);
+    return h("div", { class: "v2-it" + (atr ? " atr" : ""), style: `--bg:${cat.bg}` },
+      h("button", { type: "button", class: "v2-it-b", onclick: () => abrirDetalle(i.id) },
+        h("small", { text: dia }), h("b", { text: i.titulo }), h("span", { class: "v2-it-c", text: textoCarteleras(i).replace(/ \/ /g, " · ") })),
+      arch ? h("div", { class: "v2-arch" }, h("span", { text: arch }),
+        h("button", { type: "button", class: "v2-copiar", "aria-label": "Copiar el nombre de archivo", title: "Copiar el nombre de archivo", onclick: () => copiarTexto(arch, null) }, icoV2("copiar"))) : null,
+      atr ? h("span", { class: "late-pill inline v2-pill", text: "PENDIENTE" }) : null);
+  }));
 }
 
 /* ---------- Activas ---------- */
@@ -660,60 +710,86 @@ async function darDeBaja(it) {
   }
 }
 
+let campanaAct = ""; // v2.0: filtro de campaña en Activas ("" = todas)
+
 function crearFilaActiva(i) {
   const cat = catDe(i);
   const vencida = hayQueBajar(i);
   const confirmando = bajaPendienteId === i.id;
   const nombre = nombreArchivo(i);
-  const abrir = () => abrirDetalle(i.id);
+  const hasta = fechaHastaDe(i);
+  const desde = (typeof i.publicadaEl === "string" && ISO_RE.test(i.publicadaEl) ? i.publicadaEl : "") || i.fecha;
   const frenar = (fn) => (e) => { e.stopPropagation(); fn(); };
 
-  return h("div", {
-      class: "act-row" + (vencida ? " is-vencida" : ""),
-      tabindex: "0",
-      onclick: abrir,
-      onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrir(); } },
-    },
-    h("span", { class: "cat-pill" }, h("i", { style: `background:${cat.bg}` }), cat.label),
-    h("span", { class: "act-camp", text: textoCarteleras(i) || "—" }),
-    h("span", { class: "act-archivo" },
-      nombre || h("span", { class: "sin-archivo", text: i.titulo })),
-    h("span", { class: "act-hasta" },
-      fechaHastaDe(i) ? `Hasta ${fmtCorta(fechaHastaDe(i))}` : "-",
-      vencida ? h("span", { class: "late-pill inline baja", text: "DAR DE BAJA" }) : null),
-    h("span", { class: "act-accion" },
+  // Línea de tiempo: cuánto de su período en pantalla ya pasó
+  let pie, avance;
+  if (!hasta) { pie = [`En pantalla desde el ${rsFd(desde)}`, "Sin fecha límite"]; avance = 100; }
+  else if (vencida) { pie = [`Del ${rsFd(desde)} al ${rsFd(hasta)}`, `Venció el ${rsFd(hasta)}`]; avance = 100; }
+  else {
+    const total = Math.max(1, diffDias(hasta, desde)), quedan = diffDias(hasta, hoy);
+    pie = [`Del ${rsFd(desde)} al ${rsFd(hasta)}`, quedan === 0 ? "Termina hoy" : `Queda${quedan === 1 ? "" : "n"} ${plural(quedan, "día", "días")}`];
+    avance = Math.min(100, Math.max(4, Math.round((1 - quedan / total) * 100)));
+  }
+
+  return h("article", { class: "act-card" + (vencida ? " is-vencida" : "") + (hasta ? "" : " sin-limite"), style: `--bg:${cat.bg}` },
+    h("div", { class: "act-info" },
+      h("div", { class: "act-pills" },
+        h("span", { class: "cat-pill" }, h("i", { style: `background:${cat.bg}` }), cat.label),
+        vencida ? h("span", { class: "late-pill inline baja", text: "DAR DE BAJA" }) : null),
+      h("h3", { class: "act-tit" }, h("span", { text: i.titulo }),
+        h("span", { class: "act-chips" }, cartelerasDe(i).map((k) => h("span", { class: "act-chip", text: CARTELERAS[k].replace(" (CD)", "") }))))),
+    h("div", { class: "act-medio" },
+      nombre ? h("div", { class: "v2-arch act-arch" }, h("span", { text: nombre }),
+        h("button", { type: "button", class: "v2-copiar", "aria-label": "Copiar el nombre de archivo", title: "Copiar el nombre de archivo", onclick: () => copiarTexto(nombre, null) }, icoV2("copiar"))) : null,
+      h("div", { class: "act-pie" }, h("span", { text: pie[0] }), h("b", { text: pie[1] })),
+      h("div", { class: "act-barra" + (hasta ? "" : " suave") }, h("i", { style: `width:${avance}%` }))),
+    h("div", { class: "act-accion" },
       confirmando
-        ? [
+        ? h("div", { class: "act-conf" },
             h("span", { class: "act-confirma", text: "¿Dar de baja?" }),
             h("button", { type: "button", class: "btn danger-solid", onclick: frenar(() => darDeBaja(i)), text: "Sí" }),
-            h("button", { type: "button", class: "btn ghost", onclick: frenar(() => { bajaPendienteId = null; renderActivas(); }), text: "No" }),
-          ]
+            h("button", { type: "button", class: "btn ghost", onclick: frenar(() => { bajaPendienteId = null; renderActivas(); }), text: "No" }))
         : h("button", {
             type: "button",
-            class: "btn danger",
+            class: "btn act-baja",
             onclick: frenar(() => { bajaPendienteId = i.id; renderActivas(); }),
             "aria-label": `Dar de baja ${nombre || i.titulo}`,
-            text: "Dar de baja",
-          }))
+          }, icoV2("baja"), "Dar de baja"),
+      h("button", { type: "button", class: "act-ver", onclick: () => abrirDetalle(i.id), text: "Ver detalle" }))
   );
 }
 
 function renderActivas() {
   const validas = items.filter(itemValido);
-  const vencidas = validas.filter(hayQueBajar).sort((a, b) => fechaHastaDe(a).localeCompare(fechaHastaDe(b)));
-  const activas = validas.filter(esActiva);
+  const deCampana = (i) => !campanaAct || cartelerasDe(i).includes(campanaAct);
+  const vencidas = validas.filter(hayQueBajar).filter(deCampana).sort((a, b) => fechaHastaDe(a).localeCompare(fechaHastaDe(b)));
+  const activasTodas = validas.filter(esActiva);
+  const activas = activasTodas.filter(deCampana);
   const conFecha = activas.filter(fechaHastaDe).sort((a, b) => fechaHastaDe(a).localeCompare(fechaHastaDe(b)));
   const sinFecha = activas.filter((i) => !fechaHastaDe(i))
     .sort((a, b) => (nombreArchivo(a) || a.titulo).localeCompare(nombreArchivo(b) || b.titulo, "es"));
-  const lista = [...vencidas, ...conFecha, ...sinFecha];
 
   $("#actCount").textContent =
     plural(activas.length, "cartelera activa", "carteleras activas") +
     (vencidas.length ? ` · ${plural(vencidas.length, "para dar de baja", "para dar de baja")}` : "");
+  if ($("#v2Miga")) $("#subtitle").replaceChildren("Activas", h("small", { class: "v2-tit-n", text: `${activasTodas.length} en pantalla` }));
+  // Filtro de campaña (los mismos tres lugares del formulario)
+  const fil = $("#v2Campana");
+  if (fil) fil.replaceChildren(h("span", { class: "v2-fil-l", text: "Campaña" }),
+    ...[["", "Todas"], ...Object.entries(CARTELERAS)].map(([k, t]) => h("button", {
+      type: "button", class: "v2-fil", "aria-pressed": String(campanaAct === k),
+      onclick: () => { campanaAct = k; renderActivas(); }, text: t.replace(" (CD)", ""),
+    })));
+
+  const seccion = (tit, sub, lista, cls) => lista.length ? h("section", { class: "act-sec " + cls },
+    h("h2", { class: "act-sec-t" }, tit, sub ? h("small", { text: sub }) : null),
+    h("div", { class: "act-grid" }, lista.map(crearFilaActiva))) : null;
+  const partes = [
+    seccion("Para dar de baja", "Ya pasaron su fecha hasta: no suman al contador", vencidas, "baja"),
+    seccion("En pantalla", "", [...conFecha, ...sinFecha], "pantalla"),
+  ].filter(Boolean);
   $("#actList").replaceChildren(
-    ...(lista.length
-      ? lista.map(crearFilaActiva)
-      : [h("p", { class: "hist-empty", text: "No hay carteleras activas." })])
+    ...(partes.length ? partes : [h("p", { class: "hist-empty", text: campanaAct ? "No hay carteleras activas en esta campaña." : "No hay carteleras activas." })])
   );
 }
 
@@ -1640,6 +1716,8 @@ async function iniciar() {
   $("#btnVistaCal").addEventListener("click", () => cambiarVista("calendario"));
   $("#btnVistaAct").addEventListener("click", () => cambiarVista("activas"));
   $("#btnVistaHist").addEventListener("click", () => cambiarVista("historial"));
+  $("#btnNueva")?.addEventListener("click", () => abrirForm("nuevo", { fecha: hoyISO() }));
+  $("#v2VerAct")?.addEventListener("click", () => cambiarVista("activas"));
   $("#commForm").addEventListener("submit", guardarForm);
   $("#formCancel").addEventListener("click", () => $("#formDialog").close());
   $("#btnAyuda").addEventListener("click", () => $("#helpDialog").showModal());

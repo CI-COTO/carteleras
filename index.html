@@ -28,15 +28,17 @@
         <button type="button" class="help-btn" id="btnAyuda" aria-label="¿Cómo se usa?" title="¿Cómo se usa?">?</button>
         </div>
       </div>
-      <h1 class="subtitle" id="subtitle">CALENDARIZACIÓN CARTELERAS DIGITALES</h1>
-
-      <div class="view-switch" role="tablist" aria-label="Vista">
-        <button type="button" class="view-btn" id="btnVistaCal" role="tab" aria-current="true">Calendario</button>
-        <button type="button" class="view-btn" id="btnVistaAct" role="tab" aria-current="false">Activas (0)</button>
-        <button type="button" class="view-btn" id="btnVistaHist" role="tab" aria-current="false">Registro</button>
-      </div>
-
-      <nav class="month-nav" id="monthNav" aria-label="Cambiar de mes">
+      <div class="v2-cab">
+        <div class="v2-tit">
+          <p class="v2-miga" id="v2Miga">Carteleras · Calendario</p>
+          <h1 class="subtitle" id="subtitle">CALENDARIZACIÓN CARTELERAS DIGITALES</h1>
+        </div>
+        <div class="v2-acc" id="v2Acc">
+          <div class="v2-campana" id="v2Campana" role="group" aria-label="Campaña"></div>
+      <div class="sub-switch" id="subSwitch" role="tablist" aria-label="Historial">
+        <button type="button" class="sub-btn" id="btnSubTabla" role="tab" aria-current="true">Historial</button>
+        <button type="button" class="sub-btn" id="btnSubGrafico" role="tab" aria-current="false">Gráfico</button>
+      </div>      <nav class="month-nav" id="monthNav" aria-label="Cambiar de mes">
         <div class="year-bar">
           <div class="year-tabs" id="yearTabs"></div>
           <button type="button" class="tab hoy-btn" id="btnHoy">Hoy</button>
@@ -46,21 +48,42 @@
           <span class="step-name" id="stepName" aria-live="polite"></span>
           <button type="button" class="nav-arrow" id="nextMonth" aria-label="Mes siguiente">›</button>
         </div>
+        <button type="button" class="btn primary v2-nueva" id="btnNueva"><span aria-hidden="true">+</span> Nueva comunicación</button>
         <div class="month-dots" id="monthDots"></div>
       </nav>
+        </div>
+      </div>
+
+      <div class="view-switch" role="tablist" aria-label="Vista">
+        <button type="button" class="view-btn" id="btnVistaCal" role="tab" aria-current="true">Calendario</button>
+        <button type="button" class="view-btn" id="btnVistaAct" role="tab" aria-current="false">Activas (0)</button>
+        <button type="button" class="view-btn" id="btnVistaHist" role="tab" aria-current="false">Registro</button>
+      </div>
+
     </header>
 
     <!-- Vista: calendario -->
     <div id="viewCalendario">
+      <div class="v2-kpis" id="v2Kpis" aria-label="Resumen de la semana"></div>
+      <div class="v2-cuerpo">
+      <div class="v2-cal">
       <section class="calendar" aria-label="Calendario del mes">
         <div class="weekdays" aria-hidden="true">
-          <div>Domingo</div><div>Lunes</div><div>Martes</div><div>Miércoles</div>
-          <div>Jueves</div><div>Viernes</div><div>Sábado</div>
+          <div>Dom</div><div>Lun</div><div>Mar</div><div>Mié</div>
+          <div>Jue</div><div>Vie</div><div>Sáb</div>
         </div>
         <div class="grid" id="grid"></div>
       </section>
 
       <footer class="legend" id="legend" aria-label="Categorías"></footer>
+      </div>
+      <aside class="v2-prox" aria-labelledby="v2ProxT">
+        <h2 id="v2ProxT">Próximas subidas</h2>
+        <p class="v2-prox-sub">Atrasadas y próximos 7 días</p>
+        <div id="v2Prox"></div>
+        <button type="button" class="v2-ver" id="v2VerAct">Ver todas en Activas</button>
+      </aside>
+      </div>
     </div>
 
     <!-- Vista: activas -->
@@ -71,11 +94,6 @@
 
     <!-- Vista: historial -->
     <section id="viewHistorial" aria-label="Historial de carteleras" hidden>
-      <div class="sub-switch" role="tablist" aria-label="Historial">
-        <button type="button" class="sub-btn" id="btnSubTabla" role="tab" aria-current="true">Historial</button>
-        <button type="button" class="sub-btn" id="btnSubGrafico" role="tab" aria-current="false">Gráfico</button>
-      </div>
-
       <div id="histTabla">
       <div class="hist-filters">
         <label class="hist-filter">
