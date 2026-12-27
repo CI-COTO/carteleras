@@ -337,7 +337,7 @@ dialog[open] { animation: pop .16s ease-out; }
 }
 .field-label small { font-weight: 400; color: var(--muted); }
 
-input[type="text"], input[type="date"], textarea {
+input[type="text"], input[type="date"], textarea { border-radius: 12px;
   width: 100%;
   font: inherit;
   font-size: 15px;
@@ -764,3 +764,41 @@ th[aria-sort="ascending"] .th-flecha, th[aria-sort="descending"] .th-flecha { op
   background: #fff;
 }
 .rescate p { flex: 1 1 280px; margin: 0; font-size: 14px; }
+
+/* ============================================================
+   v2.0 — estilo "Panel semanal": fondo gris claro, tarjetas blancas
+   con esquinas redondeadas, botones píldora y el rojo oficial #E64535.
+   Solo pisa colores, bordes y radios: no cambia la estructura ni app.js.
+   ============================================================ */
+:root {
+  --red: #e64535;
+  --red-dark: #c4301f;
+  --line: #e4e4e4;
+  --paper: #fff;
+  --radius: 999px;
+}
+html.pf-on body { background: #f0f0f0; }
+html.pf-on .app { max-width: 1320px; padding: 0 40px 40px; }
+.top h1, .top .title { font-family: "Dosis", sans-serif; }
+.calendar { border: 0; border-radius: 22px; overflow: hidden; box-shadow: 0 12px 34px rgba(25,25,25,.08); }
+.weekdays > div { border-left-color: rgba(255,255,255,.25); }
+.day { border-color: #ececec; }
+.day.blank { background: #f7f7f7; }
+.day.holiday { background: #f4f5f6; }
+.btn { border-radius: 999px; padding: 10px 20px; }
+.btn.primary { box-shadow: 0 8px 20px rgba(230,69,53,.28); }
+.btn:focus-visible, .app-link:focus-visible { outline-color: rgba(230,69,53,.45); }
+dialog { border-radius: 26px; }
+.sheet { padding: 26px 26px 22px; }
+.sheet h3 { font-family: "Dosis", sans-serif; font-weight: 700; font-size: 28px; }
+.field input, .field select, .field textarea { border-radius: 12px; }
+.hist-filter select { border-radius: 12px; }
+.rs-kpi, .rs-card { border: 0; border-radius: 20px; box-shadow: 0 10px 28px rgba(25,25,25,.07); }
+.act-list { border: 0; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 28px rgba(25,25,25,.07); }
+.act-row { border-color: #ececec; }
+.hist-wrap { border: 0; border-radius: 20px; box-shadow: 0 10px 28px rgba(25,25,25,.07); }
+.act-row:focus-visible, .hist-filter select:focus-visible { outline-color: rgba(230,69,53,.35); }
+@media (max-width: 820px) {
+  html.pf-on .app { padding: 16px 12px 28px; }
+  .calendar { border-radius: 16px; }
+}
