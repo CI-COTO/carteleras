@@ -45,8 +45,13 @@ const CATEGORIAS = {
 const CARTELERAS = {
   central:    "Central",
   sucursales: "Sucursales",
-  logisu:     "Logisu (CD)",
 };
+/* v2.0: Logisu deja de ser una campaña para elegir: ellos tienen su propio equipo que sube y baja sus carteleras.
+   Las comunicaciones viejas que la tienen la conservan (se muestra en el detalle y el registro), y las que son
+   solo de Logisu no cuentan como pendientes, para dar de baja ni activas. */
+const CARTELERAS_VIEJAS = { logisu: "Logisu (CD)" };
+const NOMBRE_CARTELERA = { ...CARTELERAS, ...CARTELERAS_VIEJAS };
+const soloDeOtroEquipo = (i) => Array.isArray(i.carteleras) && i.carteleras.length > 0 && !i.carteleras.some((k) => k in CARTELERAS);
 
 // Etapas de una cartelera, en orden obligatorio.
 // `completa` / `completadaEl` es la etapa "Subida" (así se llamaba antes el tilde único).
@@ -453,17 +458,17 @@ const itemValido = (i) =>
 const catDe = (i) => CATEGORIAS[i.categoria] ?? { label: "Sin categoría", bg: "#9aa0a6", fg: "#ffffff" };
 const cartelerasDe = (i) =>
   Object.keys(CARTELERAS).filter((k) => Array.isArray(i.carteleras) && i.carteleras.includes(k));
-const textoCarteleras = (i) => cartelerasDe(i).map((k) => CARTELERAS[k]).join(" / ");
+const textoCarteleras = (i) => Object.keys(NOMBRE_CARTELERA).filter((k) => Array.isArray(i.carteleras) && i.carteleras.includes(k)).map((k) => NOMBRE_CARTELERA[k]).join(" / ");
 
 // Estado actual = la etapa más avanzada que está tildada.
 const estadoDe = (i) => (i.bajada ? "Bajada" : i.publicada ? "Publicada" : i.completa ? "Subida" : "Pendiente");
 // Solo "Subida" cuenta para el cartel de atrasada (la fecha del calendario es el límite para subirla).
-const estaAtrasada = (i) => !i.completa && i.fecha < hoy;
+const estaAtrasada = (i) => !i.completa && i.fecha < hoy && !soloDeOtroEquipo(i);
 const fechaHastaDe = (i) => (typeof i.fechaHasta === "string" && ISO_RE.test(i.fechaHasta) ? i.fechaHasta : "");
 // Publicada, pasó la fecha hasta y todavía no se bajó
-const hayQueBajar = (i) => i.publicada && !i.bajada && !!fechaHastaDe(i) && fechaHastaDe(i) < hoy;
+const hayQueBajar = (i) => i.publicada && !i.bajada && !!fechaHastaDe(i) && fechaHastaDe(i) < hoy && !soloDeOtroEquipo(i);
 // Activa = publicada, sin bajar y dentro de su fecha hasta (o sin fecha límite)
-const esActiva = (i) => i.publicada && !i.bajada && !hayQueBajar(i);
+const esActiva = (i) => i.publicada && !i.bajada && !hayQueBajar(i) && !soloDeOtroEquipo(i);
 const textoHasta = (i) => fmtOpc(fechaHastaDe(i)) || "-";
 const nombreArchivo = (i) => (typeof i.archivo === "string" ? i.archivo.trim() : "");
 
@@ -672,7 +677,7 @@ function renderResumenV2() {
   if (!kp || !lista) return;
   const validos = items.filter(itemValido);
   const lim = (() => { const d = new Date(utc(hoy)); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); })();
-  const semana = validos.filter((i) => !i.completa && i.fecha >= hoy && i.fecha <= lim);
+  const semana = validos.filter((i) => !i.completa && i.fecha >= hoy && i.fecha <= lim && !soloDeOtroEquipo(i));
   const atrasadas = validos.filter(estaAtrasada);
   const bajar = validos.filter(hayQueBajar);
   const kpi = (n, txt, ico, cls) => h("div", { class: "v2-kpi" + (cls ? " " + cls : "") }, h("span", { class: "v2-kpi-i" }, icoV2(ico)), h("b", { text: n }), h("span", { text: txt }));
@@ -1640,7 +1645,10 @@ async function guardarForm(ev) {
   const descripcion = $("#fDescripcion").value.trim();
   const fechaHasta = $("#fSinHasta").checked ? null : $("#fHasta").value || null;
   const categoria = $("#fCategoria").value;
-  const carteleras = [...document.querySelectorAll('input[name="cartelera"]:checked')].map((c) => c.value);
+  const elegidas = [...document.querySelectorAll('input[name="cartelera"]:checked')].map((c) => c.value);
+  // al editar, Logisu (que ya no se ofrece) se conserva tal como estaba
+  const previas = formModo === "editar" ? (items.find((x) => x.id === formId)?.carteleras || []) : [];
+  const carteleras = [...elegidas, ...previas.filter((k) => k in CARTELERAS_VIEJAS && !elegidas.includes(k))];
 
   if (!titulo) return mostrarError("Escribí un título para la comunicación.");
   if (!archivo) return mostrarError("Escribí el nombre de archivo (sin extensión).");
@@ -1650,6 +1658,7 @@ async function guardarForm(ev) {
   if (fechaHasta && fechaHasta < fecha) return mostrarError("La fecha hasta no puede ser anterior a la fecha de subida.");
   if (!categoria) return mostrarError("Elegí una categoría.");
   if (!carteleras.length) return mostrarError("Tildá al menos una campaña.");
+  if (!elegidas.length && formModo !== "editar") return mostrarError("Tildá al menos una campaña.");
 
   const btn = $("#formSave");
   btn.disabled = true;

@@ -187,8 +187,10 @@ async function leerComunicaciones() {
 
 /* ---------- Clasificación ---------- */
 
+// Logisu tiene su propio equipo que sube y baja sus carteleras: las que son solo de Logisu no generan avisos.
+const soloDeOtroEquipo = (i) => Array.isArray(i.carteleras) && i.carteleras.length > 0 && i.carteleras.every((k) => k === "logisu");
 const esValida = (i) =>
-  i && typeof i.titulo === "string" && typeof i.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(i.fecha);
+  i && typeof i.titulo === "string" && typeof i.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(i.fecha) && !soloDeOtroEquipo(i);
 
 function clasificar(items) {
   const limite = sumarDias(cfg.hoy, cfg.diasAviso); // días corridos

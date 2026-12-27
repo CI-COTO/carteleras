@@ -33,7 +33,7 @@ Datos compartidos en Firebase (Firestore). Un recordatorio por Teams corre en Gi
 
 ## Modelo de datos (colección `comunicaciones`)
 `titulo`, `archivo` (nombre de archivo sin extensión, obligatorio en el formulario), `fecha` (AAAA-MM-DD, "Fecha de subida": fecha límite para SUBIRLA),
-`categoria` (coto, familia, argentinos, innovacion, mas, compromiso), `carteleras` (lista: central, sucursales, logisu; se muestra como "Campaña"),
+`categoria` (coto, familia, argentinos, innovacion, mas, compromiso), `carteleras` (lista: central, sucursales; se muestra como "Campaña". `logisu` ya no se ofrece desde la v2.0 porque Logisu sube y baja sus carteleras con su propio equipo: se conserva en las comunicaciones viejas y las que son solo de Logisu no cuentan como pendientes, para dar de baja ni activas, ni avisan por Teams),
 `descripcion`, `fechaHasta` (AAAA-MM-DD: hasta cuándo debe estar la cartelera; null = "Sin fecha límite", se elige con un check en el formulario) y las etapas en orden obligatorio:
 `completa`/`completadaEl` = **Subida**, `publicada`/`publicadaEl` = **Publicada**, `bajada`/`bajadaEl` = **Bajada**.
 Destildar una etapa destilda las siguientes y borra sus fechas. Estado actual = la etapa más avanzada tildada, o "Pendiente".

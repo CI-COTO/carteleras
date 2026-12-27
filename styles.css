@@ -992,3 +992,7 @@ html.pf-on .estado { border-radius: 999px; padding: 3px 10px; font-size: 12px; f
   .v2-ver { align-self: flex-start; }
 }
 @media (max-width: 820px) { .bar { padding: 3px 4px 3px 12px; } .bar::before { left: 4px; top: 7px; width: 5px; height: 5px; } .v2-cal .day { padding: 4px 2px; } .v2-cal { padding: 8px; } }
+/* v2.0: encabezados de la tabla de Registro en tinta sobre el rosado (antes quedaban blancos y no se leían) */
+html.pf-on .hist-table th, html.pf-on .hist-table th .th-sort { color: #191919; }
+html.pf-on .hist-table th[aria-sort="ascending"] .th-sort, html.pf-on .hist-table th[aria-sort="descending"] .th-sort { color: var(--red); }
+html.pf-on .hist-table .th-flecha { opacity: .55; }
