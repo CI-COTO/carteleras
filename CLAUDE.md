@@ -13,6 +13,9 @@ Datos compartidos en Firebase (Firestore). Un recordatorio por Teams corre en Gi
 - **Versión visible**: abajo a la izquierda, en blanco sobre el menú rojo (`#app-version`, al final de `index.html`; la ubica `plataforma.css`). Solo el número, sin fecha (ej.: `v1.25`). En cada cambio que se mergea, subir el número en 0.01 y avisarle al usuario el número nuevo, así sabe si ya le llegó.
 - **Fuentes propias**: Montserrat, Dosis, Roboto, Inter, Oswald y Permanent Marker salen de `/fuentes/fuentes.css` (carpeta `fuentes/` del repo `CI-COTO/ci-coto.github.io`), no de Google Fonts: hay computadoras que bloquean gstatic.com y las piezas salían en Times. No volver a enlazar Google Fonts.
 
+## v2.0
+- Estilo de la v2.0 en un bloque al final de `styles.css`: fondo gris claro, calendario y tablas en tarjetas blancas redondeadas, botones píldora y el rojo oficial `#E64535` (también en la categoría Somos COTO, los gráficos y el PDF). No cambia la estructura ni los datos.
+
 ## Archivos
 - `index.html`, `styles.css`, `app.js`: la página (vistas Calendario, Activas y Registro, formulario, detalle con etapas).
 - `firestore.rules`: copia de las reglas de Firestore que están publicadas. Es la fuente de verdad: cualquier cambio de campos, etapas o rango de fechas en `app.js` se refleja acá, y después hay que pegarlas y **Publicar** a mano en Firebase → Firestore Database → Reglas (Claude no puede publicarlas). Al cambiar algo, avisar siempre al usuario que debe publicarlas.

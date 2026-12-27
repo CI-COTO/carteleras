@@ -32,7 +32,7 @@ const EXCELJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/excelj
 /* ---------- Datos fijos ---------- */
 
 const CATEGORIAS = {
-  coto:       { label: "Somos Coto",       bg: "#E8473A", fg: "#ffffff" },
+  coto:       { label: "Somos Coto",       bg: "#E64535", fg: "#ffffff" },
   familia:    { label: "Somos Familia",    bg: "#4FA83F", fg: "#ffffff" },
   argentinos: { label: "Somos Argentinos", bg: "#5BC0E3", fg: "#06303f" },
   innovacion: { label: "Somos Innovación", bg: "#F47B2A", fg: "#2b1300" },
@@ -856,7 +856,7 @@ function cargarScript(urls, global) {
 // Resumen de carteleras: KPIs, resumen en texto y 7 gráficos, con el mismo diseño del informe de referencia
 // Colores de las categorías: los mismos del calendario
 const RS_CATS = Object.entries(CATEGORIAS).map(([k, c]) => [k, c.bg]);
-const RS_ROJO = "#E8473A", RS_ROJO_OSC = "#8c1d14", RS_VERDE = "#1f7a3d", RS_GRIS = "#9aa0a6", RS_GRIS_CLARO = "#cfcfcf";
+const RS_ROJO = "#E64535", RS_ROJO_OSC = "#8c1d14", RS_VERDE = "#1f7a3d", RS_GRIS = "#9aa0a6", RS_GRIS_CLARO = "#cfcfcf";
 const RS_MES = NOMBRES_MES.map((m) => m.toLowerCase());
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const rsFd = (iso) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
@@ -1049,7 +1049,7 @@ async function descargarPDF() {
     let y = 18;
     const nueva = (necesito) => { if (y + necesito > alto - 12) { doc.addPage(); y = 16; } };
 
-    doc.setFont("helvetica", "bold"); doc.setFontSize(20); doc.setTextColor(232, 71, 58);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(20); doc.setTextColor(230, 69, 53);
     doc.text("Resumen de carteleras", ancho / 2, y, { align: "center" }); y += 7;
     doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(107, 107, 107);
     doc.text(`${rsPdf.sub} · Generado el ${fmtCorta(hoyISO())}`, ancho / 2, y, { align: "center" }); y += 10;
@@ -1057,7 +1057,7 @@ async function descargarPDF() {
     doc.setTextColor(34, 34, 34);
     const anchoK = util / rsPdf.kpis.length;
     if (!rsOcultos.has("kpis")) rsPdf.kpis.forEach(([v, t], i) => {
-      doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(232, 71, 58);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(230, 69, 53);
       doc.text(String(v), margen + anchoK * i + anchoK / 2, y, { align: "center", maxWidth: anchoK - 2 });
       doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(107, 107, 107);
       doc.text(t, margen + anchoK * i + anchoK / 2, y + 5, { align: "center", maxWidth: anchoK - 2 });
