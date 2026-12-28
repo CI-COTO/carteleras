@@ -436,6 +436,8 @@ async function crearStore() {
 /* ---------- Estado ---------- */
 
 let store;
+let conectado;
+const conexion = new Promise((ok) => { conectado = ok; }); // se cumple con el store, para guardar aunque todavía esté conectando
 let items = [];
 let mesIdx = 0;
 let hoy = hoyISO();
@@ -443,6 +445,7 @@ let vista = "calendario"; // "calendario" | "historial"
 let detalleId = null;
 let formModo = "nuevo"; // "nuevo" | "editar"
 let formId = null;
+let nroForm = 0; // cada apertura del formulario, para no guardar una que ya se canceló
 const filtros = { categoria: "", campana: "", estado: "", meses: new Set() }; // meses: "AAAA-MM"
 let subHist = "tabla"; // "tabla" | "grafico"
 let rsSel = "all"; // mes elegido en el Gráfico: "all" o "AAAA-MM"
@@ -1639,6 +1642,8 @@ function mostrarDescripcion(ver) {
 function abrirForm(modo, { fecha, item } = {}) {
   formModo = modo;
   formId = item?.id ?? null;
+  nroForm++;
+  $("#formSave").disabled = false;
   $("#formHeading").textContent = modo === "editar" ? "Editar comunicación" : "Nueva comunicación";
   $("#formSave").textContent = "Guardar";
   $("#formError").hidden = true;
@@ -1702,6 +1707,15 @@ async function guardarForm(ev) {
   const btn = $("#formSave");
   btn.disabled = true;
   try {
+    if (!store) {
+      // recién abierta, la página puede tardar unos segundos en conectar: se espera y se guarda igual
+      const carga = nroForm;
+      $("#formError").hidden = true;
+      btn.textContent = "Conectando…";
+      await conexion;
+      btn.textContent = "Guardar";
+      if (nroForm !== carga || !$("#formDialog").open) return; // canceló mientras esperaba
+    }
     if (formModo === "editar") {
       await store.update(formId, { titulo, archivo, fecha, descripcion, categoria, carteleras, fechaHasta });
       toast("Cambios guardados");
@@ -1743,7 +1757,10 @@ function armarLeyenda() {
 }
 
 function cerrarAlClickearFondo(dlg) {
-  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+  // tiene que empezar y terminar en el fondo: si se selecciona un texto y se suelta el mouse afuera, no se cierra
+  let empezoAfuera = false;
+  dlg.addEventListener("pointerdown", (e) => { empezoAfuera = e.target === dlg; });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg && empezoAfuera) dlg.close(); });
 }
 
 async function iniciar() {
@@ -1778,6 +1795,7 @@ async function iniciar() {
   render(); // calendario vacío mientras conecta
 
   store = await crearStore();
+  conectado();
   store.subscribe(
     (lista) => { items = lista; render(); if (store.modo !== "local") ofrecerRescate(); },
     (err) => {
