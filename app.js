@@ -56,9 +56,9 @@ const soloDeOtroEquipo = (i) => Array.isArray(i.carteleras) && i.carteleras.leng
 // Etapas de una cartelera, en orden obligatorio.
 // `completa` / `completadaEl` es la etapa "Subida" (así se llamaba antes el tilde único).
 const ETAPAS = [
-  { key: "completa",  fecha: "completadaEl", nombre: "Subida",    pendiente: "Pendiente de subir.",    bloqueo: null },
-  { key: "publicada", fecha: "publicadaEl",  nombre: "Publicada", pendiente: "Pendiente de publicar.", bloqueo: "Se habilita cuando esté subida." },
-  { key: "bajada",    fecha: "bajadaEl",     nombre: "Bajada",    pendiente: "Pendiente de bajar.",    bloqueo: "Se habilita cuando esté publicada." },
+  { key: "completa",  fecha: "completadaEl", quien: "completadaPor", nombre: "Subida",    pendiente: "Pendiente de subir.",    bloqueo: null },
+  { key: "publicada", fecha: "publicadaEl",  quien: "publicadaPor",  nombre: "Publicada", pendiente: "Pendiente de publicar.", bloqueo: "Se habilita cuando esté subida." },
+  { key: "bajada",    fecha: "bajadaEl",     quien: "bajadaPor",     nombre: "Bajada",    pendiente: "Pendiente de bajar.",    bloqueo: "Se habilita cuando esté publicada." },
 ];
 const ESTADOS = ["Pendiente", "Subida", "Publicada", "Bajada"];
 // Símbolo de cada etapa (se ve en las barras del calendario y en el historial)
@@ -465,6 +465,9 @@ const textoCarteleras = (i) => Object.keys(NOMBRE_CARTELERA).filter((k) => Array
 
 // Estado actual = la etapa más avanzada que está tildada.
 const estadoDe = (i) => (i.bajada ? "Bajada" : i.publicada ? "Publicada" : i.completa ? "Subida" : "Pendiente");
+// Quién marcó una etapa ("" si no está tildada o si se marcó antes de que se guardara el nombre)
+const quienMarco = (i, e) => (i[e.key] && typeof i[e.quien] === "string" ? i[e.quien].trim() : "");
+const quienEstado = (i) => { const e = ETAPAS.findLast((x) => i[x.key]); return e ? quienMarco(i, e) : ""; };
 // Solo "Subida" cuenta para el cartel de atrasada (la fecha del calendario es el límite para subirla).
 const estaAtrasada = (i) => !i.completa && i.fecha < hoy && !soloDeOtroEquipo(i);
 const fechaHastaDe = (i) => (typeof i.fechaHasta === "string" && ISO_RE.test(i.fechaHasta) ? i.fechaHasta : "");
@@ -749,9 +752,23 @@ function renderResumenV2() {
 
 let bajaPendienteId = null; // fila que está pidiendo confirmación
 
+// Nombre del usuario del menú común (no hay contraseña: es el que está puesto en ese navegador)
+const miNombre = () => String(window.Plataforma?.perfil?.().nombre || "").trim().slice(0, 40) || null;
+
+// Guarda un cambio de etapas. Si las reglas publicadas en Firebase todavía no aceptan los nombres, guarda igual sin ellos.
+async function guardarEtapas(id, cambios) {
+  try {
+    await store.update(id, cambios);
+  } catch (err) {
+    if (err?.code !== "permission-denied") throw err;
+    const nombres = ETAPAS.map((e) => e.quien);
+    await store.update(id, Object.fromEntries(Object.entries(cambios).filter(([k]) => !nombres.includes(k))));
+  }
+}
+
 async function darDeBaja(it) {
   try {
-    await store.update(it.id, { bajada: true, bajadaEl: hoyISO() });
+    await guardarEtapas(it.id, { bajada: true, bajadaEl: hoyISO(), bajadaPor: miNombre() });
     bajaPendienteId = null;
     toast("Dada de baja");
   } catch (err) {
@@ -782,6 +799,7 @@ function crearFilaActiva(i) {
   }
 
   const camp = cartelerasDe(i).map((k) => CARTELERAS[k].replace(" (CD)", "")).join(" / ");
+  const quien = quienEstado(i);
   // v2.0: en el celular la tarjeta es como el boceto (título, valor y campaña, fechas y barra); tocarla abre el detalle
   return h("article", { class: "act-card" + (vencida ? " is-vencida" : "") + (hasta ? "" : " sin-limite"), style: `--bg:${cat.bg}`,
       onclick: (e) => { if (window.matchMedia("(max-width: 820px)").matches && !e.target.closest("button")) abrirDetalle(i.id); } },
@@ -797,7 +815,8 @@ function crearFilaActiva(i) {
       nombre ? h("div", { class: "v2-arch act-arch" }, h("span", { text: nombre }),
         h("button", { type: "button", class: "v2-copiar", "aria-label": "Copiar el nombre de archivo", title: "Copiar el nombre de archivo", onclick: () => copiarTexto(nombre, null) }, icoV2("copiar"))) : null,
       h("div", { class: "act-pie" }, h("span", { text: pie[0] }), h("b", { text: pie[1] })),
-      h("div", { class: "act-barra" + (hasta ? "" : " suave") }, h("i", { style: `width:${avance}%` }))),
+      h("div", { class: "act-barra" + (hasta ? "" : " suave") }, h("i", { style: `width:${avance}%` })),
+      quien ? h("p", { class: "act-quien" }, "Publicada por ", h("b", { text: quien })) : null),
     h("div", { class: "act-accion" },
       confirmando
         ? h("div", { class: "act-conf" },
@@ -1238,6 +1257,7 @@ const slugEstado = (e) => e.toLowerCase();
 function crearFila(i) {
   const cat = catDe(i);
   const estado = estadoDe(i);
+  const quien = quienEstado(i);
   const nombre = nombreArchivo(i);
   const abrir = () => abrirDetalle(i.id);
 
@@ -1264,7 +1284,8 @@ function crearFila(i) {
       estaAtrasada(i)
         ? h("span", { class: "estado estado-atrasada", text: "PENDIENTE" })
         : h("span", { class: `estado estado-${slugEstado(estado)}`, text: ICONOS[estado] ? `${ICONOS[estado]} ${estado}` : estado }),
-      hayQueBajar(i) ? h("span", { class: "late-pill inline baja", text: "DAR DE BAJA" }) : null)
+      hayQueBajar(i) ? h("span", { class: "late-pill inline baja", text: "DAR DE BAJA" }) : null,
+      quien ? h("span", { class: "estado-quien", text: `por ${quien}` }) : null)
   );
 }
 
@@ -1476,6 +1497,7 @@ function crearEtapa(it, idx) {
   const marcada = !!it[e.key];
   const previaOk = idx === 0 || !!it[ETAPAS[idx - 1].key];
   const nota = notaEtapa(it, idx);
+  const quien = quienMarco(it, e);
   const id = `dEtapa${idx}`;
 
   const chk = h("input", {
@@ -1488,15 +1510,17 @@ function crearEtapa(it, idx) {
       if (marca) {
         cambios[e.key] = true;
         cambios[e.fecha] = hoyISO();
+        cambios[e.quien] = miNombre();
       } else {
-        // Al destildar una etapa se destildan también las siguientes (y se borran sus fechas)
+        // Al destildar una etapa se destildan también las siguientes (y se borran sus fechas y nombres)
         for (const s of ETAPAS.slice(idx)) {
           cambios[s.key] = false;
           cambios[s.fecha] = null;
+          cambios[s.quien] = null;
         }
       }
       try {
-        await store.update(it.id, cambios);
+        await guardarEtapas(it.id, cambios);
         toast(marca ? `Marcada como ${e.nombre.toLowerCase()}` : `Marca de ${e.nombre.toLowerCase()} quitada`);
       } catch (err) {
         console.error(err);
@@ -1511,7 +1535,8 @@ function crearEtapa(it, idx) {
     chk,
     h("div", {},
       h("label", { for: id, text: e.nombre }),
-      h("span", { class: "done-note", text: nota.texto })
+      h("span", { class: "done-note", text: nota.texto }),
+      quien ? h("span", { class: "done-quien" }, "por ", h("b", { text: quien })) : null
     )
   );
 }

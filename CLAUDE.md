@@ -36,7 +36,8 @@ Datos compartidos en Firebase (Firestore). Un recordatorio por Teams corre en Gi
 `categoria` (coto, familia, argentinos, innovacion, mas, compromiso), `carteleras` (lista: central, sucursales; se muestra como "Campaña". `logisu` ya no se ofrece desde la v2.0 porque Logisu sube y baja sus carteleras con su propio equipo: se conserva en las comunicaciones viejas y las que son solo de Logisu no cuentan como pendientes, para dar de baja ni activas, ni avisan por Teams),
 `descripcion`, `fechaHasta` (AAAA-MM-DD: hasta cuándo debe estar la cartelera; null = "Sin fecha límite", se elige con un check en el formulario) y las etapas en orden obligatorio:
 `completa`/`completadaEl` = **Subida**, `publicada`/`publicadaEl` = **Publicada**, `bajada`/`bajadaEl` = **Bajada**.
-Destildar una etapa destilda las siguientes y borra sus fechas. Estado actual = la etapa más avanzada tildada, o "Pendiente".
+`completadaPor`, `publicadaPor`, `bajadaPor` (desde la v2.02) = quién tildó cada etapa: el nombre del usuario del menú común (`Plataforma.perfil().nombre`; sin contraseña, así que es el que está puesto en ese navegador). Se ve en el detalle, en Activas ("Publicada por") y en el Registro (debajo del estado). Las marcadas antes de la v2.02 no lo tienen y muestran solo la fecha. No sale en el Excel. `guardarEtapas` guarda sin el nombre si las reglas publicadas todavía no aceptan estos campos.
+Destildar una etapa destilda las siguientes y borra sus fechas y nombres. Estado actual = la etapa más avanzada tildada, o "Pendiente".
 Las comunicaciones viejas pueden no tener `archivo`: se muestra el título en gris.
 El campo `vigencia` (estatica, dias, mensual, quincenal) ya no se usa ni se muestra: las comunicaciones viejas pueden conservarlo, por eso `firestore.rules` lo sigue aceptando. Sin `fechaHasta` = "Sin fecha límite".
 
